@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#064e3b" />
+  <title>SafeDeal NG: Escrow and Proof-of-Delivery Prototype (v2)</title>
+  <!-- Prototype only: Tailwind Play CDN is not for production. Compile Tailwind in the real Next.js app. -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .fade-in { animation: fadeIn 0.22s ease-out forwards; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    :focus-visible { outline: 2px solid #047857; outline-offset: 2px; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    @media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } * { scroll-behavior: auto !important; } }
+    @media print { header, #flowBar, #toastContainer, footer { display: none !important; } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <a href="#appMain" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:text-emerald-900 focus:px-3 focus:py-2">Skip to content</a>
+
+  <!-- SANDBOX BANNER -->
+  <div class="bg-amber-950 text-amber-100 text-xs sm:text-sm px-3 py-2 border-b border-amber-800">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left">
+      <div class="flex items-center gap-2 font-medium">
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 font-bold text-[11px] uppercase tracking-wider">
+          <i class="fa-solid fa-flask" aria-hidden="true"></i> Sandbox
+        </span>
+        <span>Demo only. No real money, no real partner, sample data.</span>
+      </div>
+      <div class="text-amber-200/90 text-xs flex items-center gap-1.5">
+        <i class="fa-solid fa-building-columns text-emerald-400" aria-hidden="true"></i>
+        <span>Design rule: the app never holds funds. A licensed partner (to be confirmed) holds and releases.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEADER + VIEW SWITCHER -->
+  <header class="bg-emerald-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-700/80 border border-emerald-500/40 flex items-center justify-center shadow-inner" aria-hidden="true">
+              <i class="fa-solid fa-shield-halved text-emerald-300 text-lg"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="font-extrabold text-lg tracking-tight leading-none">SafeDeal <span class="text-emerald-300">NG</span></h1>
+                <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-800 text-emerald-200 border border-emerald-600/50">Osogbo &bull; Ibadan</span>
+              </div>
+              <p class="text-[11px] text-emerald-200/80 mt-0.5">Deal rules + proof of delivery + partner hold</p>
+            </div>
+          </div>
+          <button onclick="resetDemoData()" class="md:hidden text-xs bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-2.5 py-1.5 rounded-lg border border-emerald-600/50 transition">
+            <i class="fa-solid fa-rotate-left mr-1" aria-hidden="true"></i> Reset
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 md:pb-0">
+          <nav id="roleNav" aria-label="Switch view" class="flex items-center gap-1.5 bg-emerald-950/60 p-1 rounded-xl border border-emerald-700/50 w-full md:w-auto">
+            <button data-role="seller" onclick="switchRole('seller')" class="role-btn"><i class="fa-solid fa-store" aria-hidden="true"></i><span>Seller</span></button>
+            <button data-role="buyer" onclick="switchRole('buyer')" class="role-btn"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i><span>Buyer link</span></button>
+            <button data-role="admin" onclick="switchRole('admin')" class="role-btn relative"><i class="fa-solid fa-gavel" aria-hidden="true"></i><span>Disputes</span>
+              <span id="disputeBadge" class="ml-0.5 px-1.5 text-[10px] font-bold rounded-full bg-rose-500 text-white" aria-label="open disputes">0</span>
+            </button>
+            <button data-role="audit" onclick="switchRole('audit')" class="role-btn"><i class="fa-solid fa-database" aria-hidden="true"></i><span>Audit</span></button>
+          </nav>
+          <button onclick="resetDemoData()" class="hidden md:inline-flex items-center gap-1.5 text-xs bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-3 py-2 rounded-xl border border-emerald-600/50 transition shrink-0">
+            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset demo
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 6-STEP FLOW BAR -->
+  <div id="flowBar" class="bg-white border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 py-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+        <div class="flex items-center gap-1.5 font-semibold text-emerald-900">
+          <i class="fa-solid fa-diagram-project text-emerald-700" aria-hidden="true"></i><span>Deal flow:</span>
+        </div>
+        <ol class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <li class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-medium">1 Seller creates deal</li>
+          <li aria-hidden="true"><i class="fa-solid fa-arrow-right text-slate-400 text-[10px]"></i></li>
+          <li class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">2-3 Partner holds funds</li>
+          <li aria-hidden="true"><i class="fa-solid fa-arrow-right text-slate-400 text-[10px]"></i></li>
+          <li class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-medium">4 Seller uploads proof</li>
+          <li aria-hidden="true"><i class="fa-solid fa-arrow-right text-slate-400 text-[10px]"></i></li>
+          <li class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-medium">5 Buyer confirms or disputes</li>
+          <li aria-hidden="true"><i class="fa-solid fa-arrow-right text-slate-400 text-[10px]"></i></li>
+          <li class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">6 Partner pays out or refunds</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" role="status" aria-live="polite" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+  <main id="appMain" class="flex-1 max-w-6xl w-full mx-auto px-4 py-6"></main>
+
+  <footer class="bg-white border-t border-slate-200 mt-10 py-4 px-4 text-xs text-slate-500">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+      <div><strong>SafeDeal NG prototype v3</strong> &bull; Built from the one-page escrow sketch &bull; Fees, trust scores and rules are illustrative</div>
+      <div class="text-slate-400">Saved in this browser only. Use Reset demo to start again.</div>
+    </div>
+  </footer>
+
+  <!-- MODAL: UPLOAD PROOF (SELLER) -->
+  <div id="proofModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeModal('proofModal')">
+    <div role="dialog" aria-modal="true" aria-labelledby="proofModalTitle" class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 fade-in">
+      <div class="bg-emerald-900 text-white px-5 py-4 flex items-center justify-between sticky top-0">
+        <div>
+          <h2 id="proofModalTitle" class="font-bold text-base">Upload proof of delivery</h2>
+          <p id="proofModalDealTitle" class="text-xs text-emerald-200 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeModal('proofModal')" aria-label="Close" class="text-emerald-200 hover:text-white p-1.5 rounded-lg"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+      </div>
+      <form id="proofForm" onsubmit="submitProofOfDelivery(event)" class="p-5 space-y-4">
+        <input type="hidden" id="proofDealId" />
+        <div>
+          <span class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Photo evidence <span class="text-rose-600">*</span></span>
+          <div class="grid grid-cols-2 gap-2 mb-2.5">
+            <button type="button" onclick="selectSampleProof('package')" id="sampleBtnPackage" class="p-2.5 text-left rounded-xl border text-xs transition">
+              <div class="font-bold"><i class="fa-solid fa-box-open mr-1" aria-hidden="true"></i> Sample: sealed parcel</div>
+              <div class="text-slate-600 text-[11px] mt-0.5">Demo picture, not a real photo</div>
+            </button>
+            <button type="button" onclick="selectSampleProof('rider')" id="sampleBtnRider" class="p-2.5 text-left rounded-xl border text-xs transition">
+              <div class="font-bold"><i class="fa-solid fa-motorcycle mr-1" aria-hidden="true"></i> Sample: rider handover</div>
+              <div class="text-slate-600 text-[11px] mt-0.5">Demo picture, not a real photo</div>
+            </button>
+          </div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <label class="cursor-pointer inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:text-emerald-950 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200">
+              <i class="fa-solid fa-camera" aria-hidden="true"></i><span>Upload your own photo</span>
+              <input type="file" accept="image/*" onchange="handleCustomProofFile(event)" class="sr-only" />
+            </label>
+            <span class="text-[11px] text-slate-400">Time recorded at upload</span>
+          </div>
+          <div id="proofPreviewBox" class="rounded-xl border border-slate-200 bg-slate-50 p-2 flex items-center justify-center overflow-hidden h-40"></div>
+          <p class="text-[11px] text-slate-500 mt-1.5">The app cannot prove where or when a photo was taken. A reviewer compares it with the note and the buyer's claim.</p>
+        </div>
+        <div>
+          <label for="proofNoteInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Delivery note: who received it, where, rider reference <span class="text-rose-600">*</span></label>
+          <textarea id="proofNoteInput" rows="3" required minlength="10" maxlength="400" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"></textarea>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 flex items-start gap-2">
+          <i class="fa-solid fa-clock text-emerald-700 mt-0.5" aria-hidden="true"></i>
+          <div>Submitting records the proof, tells the buyer, and starts a <strong>24-hour</strong> window to confirm or dispute. Proof cannot be replaced afterwards.</div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('proofModal')" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-800 hover:bg-emerald-900 text-white shadow-sm flex items-center gap-2">
+            <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i><span>Submit proof</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: RAISE DISPUTE (BUYER) -->
+  <div id="disputeModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeModal('disputeModal')">
+    <div role="dialog" aria-modal="true" aria-labelledby="disputeModalTitle" class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 fade-in">
+      <div class="bg-rose-800 text-white px-5 py-4 flex items-center justify-between sticky top-0">
+        <div>
+          <h2 id="disputeModalTitle" class="font-bold text-base">Raise a dispute</h2>
+          <p id="disputeModalDealTitle" class="text-xs text-rose-200 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeModal('disputeModal')" aria-label="Close" class="text-rose-200 hover:text-white p-1.5 rounded-lg"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+      </div>
+      <form id="disputeForm" onsubmit="submitBuyerDispute(event)" class="p-5 space-y-4">
+        <input type="hidden" id="disputeDealId" />
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-start gap-2">
+          <i class="fa-solid fa-lock text-amber-700 mt-0.5" aria-hidden="true"></i>
+          <div>A dispute pauses the automatic payout. The money stays with the partner until a reviewer compares your claim with the seller's proof and reply.</div>
+        </div>
+        <div>
+          <label for="disputeReasonSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Reason <span class="text-rose-600">*</span></label>
+          <select id="disputeReasonSelect" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-700">
+            <option value="Wrong item delivered">Wrong item delivered (size, colour or model)</option>
+            <option value="Item damaged or defective">Item damaged or defective on arrival</option>
+            <option value="Item not received">Item not received at the delivery point</option>
+            <option value="Seller did not deliver by the agreed date">Seller did not deliver by the agreed date</option>
+            <option value="Fake or misleading proof">Proof photo is fake or misleading</option>
+          </select>
+        </div>
+        <div>
+          <label for="disputeDetailsInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">What happened <span class="text-rose-600">*</span></label>
+          <textarea id="disputeDetailsInput" rows="3" required minlength="15" maxlength="600" placeholder="Say clearly what was wrong so the reviewer can compare it with the seller's proof." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-700"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('disputeModal')" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-rose-700 hover:bg-rose-800 text-white shadow-sm flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Submit dispute</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+    /**
+     * SAFEDEAL NG v2: non-custodial escrow and proof-of-delivery prototype.
+     * Mirrors the planned Convex tables: users, deals, payments, proofs, disputes, events.
+     * Everything runs in the browser. In the real app every status change runs in server code.
+     *
+     * Changes from v1 are listed in the delivery note, not here.
+     */
+
+    // ---------- Config (all illustrative; replace with real partner terms) ----------
+    const STORE_KEY = 'safedeal_ng_proto_v2';
+    const STORE_VERSION = 2;
+    const DEMO_OTP = '4821';            // a real app sends a one-time code by SMS or WhatsApp
+    const FEE_RATE = 0.015, FEE_MIN = 500, FEE_MAX = 5000;
+    const INSPECTION_HOURS = 24;
+    const MAX_AMOUNT = 5000000;
+    const HOUR = 3600 * 1000;
+
+    // ---------- Helpers ----------
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const naira = (n) => '₦' + Number(n || 0).toLocaleString('en-NG');
+    const lagosParts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    function fmt(ts, withSeconds) {
+      const p = Object.fromEntries(lagosParts.formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
+      return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}${withSeconds ? ':' + p.second : ''} WAT`;
+    }
+    function dateOffset(days) {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date(Date.now() + days * 24 * HOUR));
+    }
+    const todayLagos = () => dateOffset(0);
+
+    function normalizePhone(raw) {
+      let d = String(raw || '').replace(/[^\d+]/g, '');
+      if (d.startsWith('+234')) d = d.slice(1);
+      else if (d.startsWith('234')) { /* already international */ }
+      else if (d.startsWith('0')) d = '234' + d.slice(1);
+      else return null;
+      return /^234[789]\d{9}$/.test(d) ? '+' + d : null;
+    }
+    function formatPhone(p) {
+      const m = /^\+234(\d{3})(\d{3})(\d{4})$/.exec(p || '');
+      return m ? `+234 ${m[1]} ${m[2]} ${m[3]}` : esc(p);
+    }
+
+    function calculateFee(amount) {
+      return Math.min(FEE_MAX, Math.max(FEE_MIN, Math.round(amount * FEE_RATE)));
+    }
+    function feeSplit(d) {
+      const buyer = d.feePayer === 'buyer' ? d.feeNaira : d.feePayer === 'split' ? Math.round(d.feeNaira / 2) : 0;
+      const seller = d.feeNaira - buyer;
+      return { buyer, seller, buyerTotal: d.amountNaira + buyer, sellerPayout: d.amountNaira - seller };
+    }
+    function remaining(ms) {
+      if (ms <= 0) return 'any moment';
+      const h = Math.floor(ms / HOUR), m = Math.floor((ms % HOUR) / 60000);
+      return `${h}h ${String(m).padStart(2, '0')}m`;
+    }
+    const dealLink = (id) => `https://safedeal.example/pay/${String(id).toLowerCase()}`;
+
+    // ---------- Sample proof images (clearly marked as samples) ----------
+    function createSampleProofSvg(variant, subtitle) {
+      const sub = esc(subtitle || 'Osogbo / Ibadan');
+      const icon = variant === 'rider' ? '🛵' : '📦';
+      const title = variant === 'rider' ? 'RIDER HANDOVER (SAMPLE)' : 'SEALED PARCEL (SAMPLE)';
+      const line = variant === 'rider' ? 'Rider hands parcel to recipient at the gate' : 'Parcel photographed at the delivery point';
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="320" viewBox="0 0 600 320">
+        <rect width="600" height="320" fill="#ecfdf5"/>
+        <rect x="24" y="24" width="552" height="272" rx="16" fill="#ffffff" stroke="#6ee7b7" stroke-width="2"/>
+        <rect x="64" y="84" width="120" height="120" rx="18" fill="#065f46"/>
+        <text x="124" y="162" font-size="54" text-anchor="middle" fill="#ffffff">${icon}</text>
+        <rect x="210" y="92" width="330" height="24" rx="6" fill="#064e3b"/>
+        <text x="222" y="109" font-family="sans-serif" font-size="12" font-weight="bold" fill="#ffffff">${title}</text>
+        <text x="210" y="142" font-family="sans-serif" font-size="15" font-weight="bold" fill="#0f172a">${line}</text>
+        <text x="210" y="166" font-family="sans-serif" font-size="13" fill="#475569">${sub}</text>
+        <text x="40" y="272" font-family="monospace" font-size="12" fill="#b45309">DEMO IMAGE: NOT A REAL PHOTO, NOT VERIFIED</text>
+      </svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+
+    // ---------- Seed state (times are relative to now so the countdown is live) ----------
+    function getInitialState() {
+      const now = Date.now();
+      const mkPay = (id, dealId, ref, status, ts) => ({ id, dealId, partnerRef: ref, status, updatedAt: ts });
+      const amounts = { 'DL-101': 485000, 'DL-102': 68000, 'DL-103': 145000 };
+      const s = {
+        version: STORE_VERSION,
+        currentRole: 'seller',
+        activeSellerId: 'USR-SELL-01',
+        selectedBuyerDealId: 'DL-102',
+        lastCreatedDealId: null,
+        pendingCancelId: null,
+        selectedSampleProofType: 'package',
+        customProofDataUrl: null,
+        verified: {},
+        users: [
+          { id: 'USR-SELL-01', role: 'seller', name: 'Adeola Gadgets and Accessories', handle: '@adeolagadgets_ng', phone: '+2348034128890', city: 'Osogbo', completedDeals: 42, trustScore: 98 },
+          { id: 'USR-SELL-02', role: 'seller', name: 'Ibadan Luxe Aso-Oke and Fabrics', handle: '@ibadanluxefabrics', phone: '+2348129043311', city: 'Ibadan', completedDeals: 29, trustScore: 96 },
+          { id: 'USR-ADM-01', role: 'admin', name: 'Chinedu (dispute reviewer)', phone: '+2348090001122', city: 'Remote' }
+        ],
+        deals: [
+          { id: 'DL-101', sellerId: 'USR-SELL-01', buyerPhone: '+2348065512044', item: 'UK-used iPhone 13 (128GB, Midnight) + 20W charger', amountNaira: amounts['DL-101'], feePayer: 'split', status: 'awaiting_payment', deliveryDate: dateOffset(1), landmark: 'Opposite the big yellow transformer, Oke-Fia Junction, Osogbo', createdAt: now - 1 * HOUR, autoReleaseAt: null },
+          { id: 'DL-102', sellerId: 'USR-SELL-01', buyerPhone: '+2348147789920', item: 'Oraimo SpaceBox Pro Bluetooth speaker + receipt', amountNaira: amounts['DL-102'], feePayer: 'buyer', status: 'proof_uploaded', deliveryDate: dateOffset(0), landmark: 'After the black gate beside the FirstBank ATM, Ring Road, Ibadan', createdAt: now - 4 * HOUR, autoReleaseAt: now - 15 * 60000 + INSPECTION_HOURS * HOUR },
+          { id: 'DL-103', sellerId: 'USR-SELL-02', buyerPhone: '+2347032196640', item: '3-piece handwoven metallic Aso-Oke bridal set (Emerald)', amountNaira: amounts['DL-103'], feePayer: 'seller', status: 'disputed', deliveryDate: dateOffset(-1), landmark: 'No. 14 Bodija Estate Main Avenue, near UI Second Gate, Ibadan', createdAt: now - 48 * HOUR, autoReleaseAt: null }
+        ],
+        payments: [
+          mkPay('PAY-901', 'DL-101', 'SBX-2026-88410', 'awaiting', now - 1 * HOUR),
+          mkPay('PAY-902', 'DL-102', 'SBX-2026-88392', 'held', now - 3.5 * HOUR),
+          mkPay('PAY-903', 'DL-103', 'SBX-2026-88105', 'held', now - 44 * HOUR)
+        ],
+        proofs: [
+          { id: 'PRF-501', dealId: 'DL-102', photoType: 'rider', photoDataUrl: createSampleProofSvg('rider', 'Ring Road, Ibadan'), note: 'Delivered at the black gate beside the FirstBank ATM, Ring Road. Guard and buyer checked the serial number on the box. Rider ref IBD-409.', uploadedBy: 'Adeola Gadgets and Accessories', uploadedAt: now - 15 * 60000 },
+          { id: 'PRF-502', dealId: 'DL-103', photoType: 'package', photoDataUrl: createSampleProofSvg('package', 'Bodija Estate, Ibadan'), note: 'Dropped a sealed nylon parcel with the receptionist at No. 14 Bodija Estate Main Avenue at 3:15 PM. Dispatch ref BDJ-118.', uploadedBy: 'Ibadan Luxe Aso-Oke and Fabrics', uploadedAt: now - 30 * HOUR }
+        ],
+        disputes: [
+          { id: 'DSP-301', dealId: 'DL-103', reason: 'Wrong item delivered', details: 'I ordered the emerald green metallic Aso-Oke bridal set, but the parcel my receptionist took contained plain royal blue fabric and no gele.', status: 'open', decision: null, decisionNote: '', decidedBy: null, createdAt: now - 29 * HOUR, resolvedAt: null, sellerResponse: null }
+        ],
+        events: []
+      };
+      s.deals.forEach((d) => { d.feeNaira = calculateFee(d.amountNaira); });
+      const ev = (dealId, actor, action, summary, ts) => s.events.push({ id: 'EVT-' + String(s.events.length + 1).padStart(3, '0'), dealId, actor, action, summary, ts });
+      ev('DL-103', 'Seller (USR-SELL-02)', 'DEAL_CREATED', 'Deal DL-103 created for ' + naira(amounts['DL-103']) + ' (Aso-Oke bridal set). Link generated.', now - 48 * HOUR);
+      ev('DL-103', 'Partner webhook (SBX-2026-88105)', 'PARTNER_FUNDS_HELD', 'Partner confirmed funds held for DL-103.', now - 44 * HOUR);
+      ev('DL-103', 'Seller (USR-SELL-02)', 'PROOF_UPLOADED', 'Seller uploaded proof PRF-502 (sealed parcel photo and note).', now - 30 * HOUR);
+      ev('DL-103', 'Buyer (+2347032196640)', 'DISPUTE_OPENED', 'Buyer opened dispute DSP-301 (Wrong item delivered). Automatic payout frozen.', now - 29 * HOUR);
+      ev('DL-102', 'Seller (USR-SELL-01)', 'DEAL_CREATED', 'Deal DL-102 created for ' + naira(amounts['DL-102']) + ' (Oraimo SpaceBox Pro). Link generated.', now - 4 * HOUR);
+      ev('DL-102', 'Partner webhook (SBX-2026-88392)', 'PARTNER_FUNDS_HELD', 'Partner confirmed funds held for DL-102 (item price plus buyer fee).', now - 3.5 * HOUR);
+      ev('DL-102', 'Seller (USR-SELL-01)', 'PROOF_UPLOADED', 'Seller uploaded proof PRF-501. 24-hour buyer window started.', now - 15 * 60000);
+      ev('DL-101', 'Seller (USR-SELL-01)', 'DEAL_CREATED', 'Deal DL-101 created for ' + naira(amounts['DL-101']) + ' (UK-used iPhone 13). Waiting for buyer payment.', now - 1 * HOUR);
+      s.events.sort((a, b) => a.ts - b.ts).forEach((e, i) => { e.id = 'EVT-' + String(i + 1).padStart(3, '0'); });
+      return s;
+    }
+
+    // ---------- Persistence (browser only, always in try/catch) ----------
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) {
+          const s = JSON.parse(raw);
+          if (s && s.version === STORE_VERSION && Array.isArray(s.deals)) return s;
+        }
+      } catch (e) { /* storage unavailable: fall back to seed data */ }
+      return getInitialState();
+    }
+    function saveState() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore quota or privacy mode */ }
+    }
+    let state = loadState();
+
+    // ---------- Core helpers ----------
+    const dealById = (id) => state.deals.find((d) => d.id === id);
+    const paymentFor = (id) => state.payments.find((p) => p.dealId === id);
+    const proofFor = (id) => state.proofs.find((p) => p.dealId === id);
+    const disputeFor = (id) => state.disputes.find((d) => d.dealId === id);
+    const userById = (id) => state.users.find((u) => u.id === id);
+    const isOverdue = (d) => d.status === 'funds_held' && todayLagos() > d.deliveryDate;
+
+    function appendEvent(dealId, actor, action, summary) {
+      state.events.push({ id: 'EVT-' + String(state.events.length + 1).padStart(3, '0'), dealId, actor, action, summary, ts: Date.now() });
+    }
+
+    function showToast(title, message, tone) {
+      tone = tone || 'emerald';
+      const container = document.getElementById('toastContainer');
+      const colors = { emerald: 'bg-emerald-950 text-white border-emerald-700', amber: 'bg-amber-950 text-amber-50 border-amber-700', rose: 'bg-rose-950 text-rose-50 border-rose-700' };
+      const icons = { emerald: 'fa-circle-check text-emerald-400', amber: 'fa-shield-halved text-amber-400', rose: 'fa-triangle-exclamation text-rose-400' };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-xl border p-3.5 shadow-xl flex items-start gap-3 fade-in ${colors[tone] || colors.emerald}`;
+      el.innerHTML = `<i class="fa-solid ${icons[tone] || icons.emerald} mt-0.5 text-base" aria-hidden="true"></i>
+        <div class="flex-1 text-xs"><div class="font-bold text-sm">${esc(title)}</div><div class="opacity-90 mt-0.5 leading-relaxed">${esc(message)}</div></div>`;
+      container.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 5000);
+    }
+
+    function statusBadge(status, overdue) {
+      const map = {
+        awaiting_payment: ['Awaiting payment', 'bg-slate-100 text-slate-700 border-slate-300', 'fa-hourglass-half'],
+        funds_held: ['Funds held by partner', 'bg-emerald-50 text-emerald-800 border-emerald-300', 'fa-building-columns'],
+        proof_uploaded: ['Proof uploaded', 'bg-sky-50 text-sky-800 border-sky-300', 'fa-camera-retro'],
+        completed: ['Completed, paid out', 'bg-emerald-700 text-white border-emerald-800', 'fa-circle-check'],
+        disputed: ['Disputed, payout frozen', 'bg-rose-50 text-rose-800 border-rose-300', 'fa-gavel'],
+        refunded: ['Refunded to buyer', 'bg-amber-50 text-amber-900 border-amber-300', 'fa-rotate-left'],
+        cancelled: ['Cancelled', 'bg-slate-100 text-slate-500 border-slate-300', 'fa-ban']
+      };
+      const m = map[status] || map.awaiting_payment;
+      const late = overdue ? ' <span class="ml-1 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-full px-1.5">Overdue</span>' : '';
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${m[1]}"><i class="fa-solid ${m[2]}" aria-hidden="true"></i> ${m[0]}</span>${late}`;
+    }
+
+    function whatsappText(deal) {
+      const seller = userById(deal.sellerId);
+      const f = feeSplit(deal);
+      return `Hello! Here is your SafeDeal NG protected payment link for *${deal.item}* from *${seller ? seller.name : 'the seller'}*.\n\n` +
+        `• Item price: ${naira(deal.amountNaira)}\n` +
+        `• Protection fee (your share): ${naira(f.buyer)}\n` +
+        `• Total to pay: *${naira(f.buyerTotal)}*\n` +
+        `• Delivery point: ${deal.landmark}\n\n` +
+        `Your money goes to a licensed payment partner, not to the seller. It is paid out only after you confirm delivery, or after ${INSPECTION_HOURS} hours with no dispute.\n` +
+        `${dealLink(deal.id)} (demo link)`;
+    }
+    function whatsappUrl(deal) {
+      return `https://wa.me/${String(deal.buyerPhone).replace(/\D/g, '')}?text=${encodeURIComponent(whatsappText(deal))}`;
+    }
+    function copyText(text, label) {
+      const done = () => showToast(label || 'Copied', 'Ready to paste into WhatsApp or Instagram.', 'emerald');
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) { showToast('Copy failed', 'Select the text and copy it by hand.', 'rose'); }
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback); else fallback();
+    }
+    const copyDealLink = (id) => copyText(dealLink(id), 'Deal link copied');
+    const copyDealMessage = (id) => { const d = dealById(id); if (d) copyText(whatsappText(d), 'WhatsApp message copied'); };
+
+    // ---------- Modals ----------
+    let lastFocus = null;
+    function openModal(id) {
+      lastFocus = document.activeElement;
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      const first = m.querySelector('textarea, select, input:not([type=hidden]), button');
+      if (first) setTimeout(() => first.focus(), 30);
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) { /* ignore */ } }
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') ['proofModal', 'disputeModal'].forEach((id) => { if (!document.getElementById(id).classList.contains('hidden')) closeModal(id); });
+    });
+
+    // ---------- Navigation ----------
+    function switchRole(role, dealId) {
+      state.currentRole = role;
+      if (dealId) state.selectedBuyerDealId = dealId;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function setActiveSeller(id) { state.activeSellerId = id; state.lastCreatedDealId = null; renderApp(); }
+    function resetDemoData() {
+      try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
+      state = getInitialState();
+      renderApp();
+      showToast('Demo reset', 'Restored the 3 sample deals and the audit log.', 'amber');
+    }
+
+    // ---------- Money movements (simulated partner calls) ----------
+    function releaseToSeller(deal, actor, action, why) {
+      const pay = paymentFor(deal.id), seller = userById(deal.sellerId), f = feeSplit(deal);
+      deal.status = 'completed'; deal.autoReleaseAt = null;
+      if (pay) { pay.status = 'released'; pay.updatedAt = Date.now(); }
+      if (seller) { seller.completedDeals += 1; seller.trustScore = Math.min(100, seller.trustScore + 1); }
+      appendEvent(deal.id, actor, action, `${why} Release order sent to partner (${pay ? pay.partnerRef : 'n/a'}): ${naira(f.sellerPayout)} to the seller after the seller's fee share of ${naira(f.seller)}.`);
+    }
+    function refundBuyer(deal, actor, action, why) {
+      const pay = paymentFor(deal.id), seller = userById(deal.sellerId), f = feeSplit(deal);
+      deal.status = 'refunded'; deal.autoReleaseAt = null;
+      if (pay) { pay.status = 'refunded'; pay.updatedAt = Date.now(); }
+      if (seller) seller.trustScore = Math.max(50, seller.trustScore - 4);
+      appendEvent(deal.id, actor, action, `${why} Refund order sent to partner (${pay ? pay.partnerRef : 'n/a'}): ${naira(f.buyerTotal)} back to the buyer.`);
+    }
+
+    // ---------- Step 1: seller creates a deal ----------
+    function updateFeePreview() {
+      const box = document.getElementById('feePreview');
+      if (!box) return;
+      const amount = parseInt(document.getElementById('dealAmountInput').value, 10);
+      const payer = document.getElementById('dealFeePayerSelect').value;
+      if (isNaN(amount) || amount < 500) { box.textContent = 'Enter a price to see the fee split.'; return; }
+      const f = feeSplit({ amountNaira: amount, feePayer: payer, feeNaira: calculateFee(amount) });
+      box.innerHTML = `Illustrative fee ${naira(calculateFee(amount))}: buyer pays <strong>${naira(f.buyer)}</strong>, you pay <strong>${naira(f.seller)}</strong>. You receive <strong>${naira(f.sellerPayout)}</strong>.`;
+    }
+    function handleCreateDeal(e) {
+      e.preventDefault();
+      const item = document.getElementById('dealItemInput').value.trim();
+      const amountNaira = parseInt(document.getElementById('dealAmountInput').value, 10);
+      const deliveryDate = document.getElementById('dealDateInput').value;
+      const phone = normalizePhone(document.getElementById('dealBuyerPhoneInput').value);
+      const landmark = document.getElementById('dealLandmarkInput').value.trim();
+      const feePayer = document.getElementById('dealFeePayerSelect').value;
+      const fail = (m) => showToast('Check the deal details', m, 'rose');
+
+      if (item.length < 3) return fail('Describe the item (at least 3 characters).');
+      if (isNaN(amountNaira) || amountNaira < 500 || amountNaira > MAX_AMOUNT) return fail(`Price must be between ${naira(500)} and ${naira(MAX_AMOUNT)}.`);
+      if (!phone) return fail('Enter a Nigerian mobile number, for example 0803 000 0000 or +234 803 000 0000.');
+      if (!deliveryDate || deliveryDate < todayLagos()) return fail('Pick a delivery date from today onward.');
+      if (landmark.length < 10) return fail('Give a delivery point with enough detail (at least 10 characters).');
+
+      const maxNum = state.deals.reduce((m, d) => Math.max(m, parseInt(d.id.slice(3), 10) || 0), 100);
+      const id = `DL-${maxNum + 1}`;
+      state.deals.unshift({ id, sellerId: state.activeSellerId, buyerPhone: phone, item, amountNaira, feePayer, feeNaira: calculateFee(amountNaira), status: 'awaiting_payment', deliveryDate, landmark, createdAt: Date.now(), autoReleaseAt: null });
+      state.payments.unshift({ id: 'PAY-' + (900 + state.payments.length + 1), dealId: id, partnerRef: 'SBX-2026-' + Math.floor(10000 + Math.random() * 89999), status: 'awaiting', updatedAt: Date.now() });
+      state.lastCreatedDealId = id;
+      state.selectedBuyerDealId = id;
+      appendEvent(id, `Seller (${state.activeSellerId})`, 'DEAL_CREATED', `Deal ${id} created for ${naira(amountNaira)} (${item}). Shareable link generated.`);
+      renderApp();
+      showToast('Deal link created', `${id} is ready. Send it on WhatsApp, or open the buyer link to test checkout.`, 'emerald');
+    }
+    function requestCancel(id) { state.pendingCancelId = id; renderApp(); }
+    function keepDeal() { state.pendingCancelId = null; renderApp(); }
+    function cancelDeal(id) {
+      const d = dealById(id), pay = paymentFor(id);
+      state.pendingCancelId = null;
+      if (!d || d.status !== 'awaiting_payment') return;
+      d.status = 'cancelled';
+      if (pay) { pay.status = 'cancelled'; pay.updatedAt = Date.now(); }
+      appendEvent(id, `Seller (${d.sellerId})`, 'DEAL_CANCELLED', `Seller cancelled ${id} before the buyer paid. No money moved.`);
+      renderApp();
+      showToast('Deal cancelled', `${id} was cancelled. No money had moved.`, 'amber');
+    }
+
+    // ---------- Steps 2-3: buyer pays into the partner hold ----------
+    function simulateBuyerPayment(id) {
+      const d = dealById(id), pay = paymentFor(id);
+      if (!d || !pay || d.status !== 'awaiting_payment') return;
+      const f = feeSplit(d);
+      d.status = 'funds_held'; pay.status = 'held'; pay.updatedAt = Date.now();
+      appendEvent(id, `Partner webhook (${pay.partnerRef})`, 'PARTNER_FUNDS_HELD', `Partner confirmed ${naira(f.buyerTotal)} held for ${id} (price ${naira(d.amountNaira)} plus buyer fee ${naira(f.buyer)}). The app holds no funds.`);
+      renderApp();
+      showToast('Funds held by the partner', `${naira(f.buyerTotal)} is locked. The seller can now deliver and upload proof.`, 'emerald');
+    }
+
+    // ---------- Step 4: seller uploads proof ----------
+    function openProofModal(id) {
+      const d = dealById(id);
+      if (!d || d.status !== 'funds_held') return;
+      document.getElementById('proofDealId').value = d.id;
+      document.getElementById('proofModalDealTitle').textContent = `${d.id}: ${d.item} (${naira(d.amountNaira)})`;
+      document.getElementById('proofNoteInput').value = `Delivered at ${d.landmark}. Received by: `;
+      state.customProofDataUrl = null;
+      selectSampleProof('package');
+      openModal('proofModal');
+    }
+    function selectSampleProof(type) {
+      state.selectedSampleProofType = type; state.customProofDataUrl = null;
+      const on = 'p-2.5 text-left rounded-xl border-2 border-emerald-700 bg-emerald-50 text-xs transition';
+      const off = 'p-2.5 text-left rounded-xl border border-slate-200 hover:border-emerald-400 bg-white text-xs transition';
+      document.getElementById('sampleBtnPackage').className = type === 'package' ? on : off;
+      document.getElementById('sampleBtnRider').className = type === 'rider' ? on : off;
+      const d = dealById(document.getElementById('proofDealId').value);
+      const url = createSampleProofSvg(type, d ? d.landmark.slice(0, 44) : '');
+      document.getElementById('proofPreviewBox').innerHTML = `<img src="${url}" alt="Sample proof preview" class="h-full w-auto object-contain rounded-lg" />`;
+    }
+    function compressImage(file, maxDim, quality) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('read'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('decode'));
+          img.onload = () => {
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            resolve(c.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    function handleCustomProofFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { showToast('Not an image', 'Choose a photo file (JPG, PNG or similar).', 'rose'); return; }
+      if (file.size > 12 * 1024 * 1024) { showToast('Photo too large', 'Choose a photo under 12 MB.', 'rose'); return; }
+      compressImage(file, 900, 0.72).then((url) => {
+        state.customProofDataUrl = url;
+        document.getElementById('proofPreviewBox').innerHTML = `<img src="${url}" alt="Your uploaded proof" class="h-full w-auto object-contain rounded-lg" />`;
+      }).catch(() => showToast('Could not read the photo', 'Try another photo.', 'rose'));
+    }
+    function submitProofOfDelivery(e) {
+      e.preventDefault();
+      const d = dealById(document.getElementById('proofDealId').value);
+      const note = document.getElementById('proofNoteInput').value.trim();
+      if (!d || d.status !== 'funds_held') { closeModal('proofModal'); return; }
+      if (note.length < 10) { showToast('Add a delivery note', 'Say who received it and where (at least 10 characters).', 'rose'); return; }
+      const seller = userById(d.sellerId);
+      const custom = state.customProofDataUrl;
+      const proof = {
+        id: 'PRF-' + (500 + state.proofs.length + 1), dealId: d.id,
+        photoType: custom ? 'custom_upload' : state.selectedSampleProofType,
+        photoDataUrl: custom || createSampleProofSvg(state.selectedSampleProofType, d.landmark.slice(0, 44)),
+        note, uploadedBy: seller ? seller.name : d.sellerId, uploadedAt: Date.now()
+      };
+      state.proofs.push(proof);
+      d.status = 'proof_uploaded';
+      d.autoReleaseAt = Date.now() + INSPECTION_HOURS * HOUR;
+      state.selectedBuyerDealId = d.id;
+      appendEvent(d.id, `Seller (${d.sellerId})`, 'PROOF_UPLOADED', `Seller uploaded proof ${proof.id}. ${INSPECTION_HOURS}-hour buyer window started.`);
+      closeModal('proofModal');
+      renderApp();
+      showToast('Proof uploaded', `The buyer (${d.buyerPhone}) can now confirm or dispute within ${INSPECTION_HOURS} hours.`, 'emerald');
+    }
+
+    // ---------- Step 5: buyer verifies phone, then confirms or disputes ----------
+    function verifyBuyer(id) {
+      const input = document.getElementById('otpInput');
+      const d = dealById(id);
+      if (!d) return;
+      if (!input || input.value.trim() !== DEMO_OTP) { showToast('Wrong code', 'Check the code and try again.', 'rose'); if (input) input.focus(); return; }
+      state.verified[id] = true;
+      appendEvent(id, `Buyer (${d.buyerPhone})`, 'BUYER_PHONE_VERIFIED', `Buyer proved they hold the phone number on ${id} with a one-time code.`);
+      renderApp();
+      showToast('Phone verified', 'You can now confirm delivery or raise a dispute.', 'emerald');
+    }
+    function confirmBuyerDelivery(id) {
+      const d = dealById(id);
+      if (!d || d.status !== 'proof_uploaded') return;
+      if (!state.verified[id]) { showToast('Verify your phone first', 'Enter the one-time code to continue.', 'amber'); return; }
+      appendEvent(id, `Buyer (${d.buyerPhone})`, 'BUYER_CONFIRMED_DELIVERY', `Buyer confirmed receipt of "${d.item}".`);
+      releaseToSeller(d, 'System to partner API', 'RELEASE_ORDER_SENT', 'Buyer confirmed delivery.');
+      renderApp();
+      showToast('Delivery confirmed', 'Release order sent to the partner. The seller is paid.', 'emerald');
+    }
+    function openDisputeModal(id) {
+      const d = dealById(id);
+      if (!d || !(d.status === 'proof_uploaded' || isOverdue(d))) return;
+      if (!state.verified[id]) { showToast('Verify your phone first', 'Enter the one-time code to continue.', 'amber'); return; }
+      document.getElementById('disputeDealId').value = d.id;
+      document.getElementById('disputeModalDealTitle').textContent = `${d.id}: ${d.item}`;
+      document.getElementById('disputeDetailsInput').value = '';
+      document.getElementById('disputeReasonSelect').value = isOverdue(d) ? 'Seller did not deliver by the agreed date' : 'Wrong item delivered';
+      openModal('disputeModal');
+    }
+    function submitBuyerDispute(e) {
+      e.preventDefault();
+      const d = dealById(document.getElementById('disputeDealId').value);
+      const reason = document.getElementById('disputeReasonSelect').value;
+      const details = document.getElementById('disputeDetailsInput').value.trim();
+      if (!d || !(d.status === 'proof_uploaded' || isOverdue(d))) { closeModal('disputeModal'); return; }
+      if (details.length < 15) { showToast('Add more detail', 'Describe what happened (at least 15 characters).', 'rose'); return; }
+      const dispute = { id: 'DSP-' + (300 + state.disputes.length + 1), dealId: d.id, reason, details, status: 'open', decision: null, decisionNote: '', decidedBy: null, createdAt: Date.now(), resolvedAt: null, sellerResponse: null };
+      state.disputes.unshift(dispute);
+      d.status = 'disputed'; d.autoReleaseAt = null;
+      appendEvent(d.id, `Buyer (${d.buyerPhone})`, 'DISPUTE_OPENED', `Buyer opened dispute ${dispute.id} (${reason}). Automatic payout frozen until review.`);
+      closeModal('disputeModal');
+      renderApp();
+      showToast('Dispute opened', `${dispute.id} is in the review queue. The money stays with the partner.`, 'rose');
+    }
+
+    // ---------- Seller reply to a dispute ----------
+    function submitSellerResponse(disputeId) {
+      const dp = state.disputes.find((x) => x.id === disputeId);
+      const ta = document.getElementById('sellerReply-' + disputeId);
+      if (!dp || dp.status !== 'open' || !ta) return;
+      const text = ta.value.trim();
+      if (text.length < 10) { showToast('Add more detail', 'Write at least 10 characters so the reviewer can use it.', 'rose'); ta.focus(); return; }
+      dp.sellerResponse = { text, at: Date.now() };
+      const d = dealById(dp.dealId);
+      appendEvent(dp.dealId, `Seller (${d ? d.sellerId : ''})`, 'SELLER_RESPONDED', `Seller replied to ${dp.id}.`);
+      renderApp();
+      showToast('Reply sent', 'The reviewer will see your reply next to the buyer\'s claim.', 'emerald');
+    }
+
+    // ---------- Admin ruling ----------
+    function resolveAdminDispute(disputeId, decision) {
+      const dp = state.disputes.find((x) => x.id === disputeId);
+      if (!dp || dp.status === 'resolved') return;
+      const noteEl = document.getElementById('adminNote-' + disputeId);
+      const note = noteEl ? noteEl.value.trim() : '';
+      if (note.length < 10) { showToast('Decision note required', 'Write at least 10 characters explaining the ruling.', 'rose'); if (noteEl) noteEl.focus(); return; }
+      const d = dealById(dp.dealId);
+      if (!d) return;
+      dp.status = 'resolved'; dp.decision = decision; dp.decisionNote = note; dp.decidedBy = 'USR-ADM-01 (Chinedu)'; dp.resolvedAt = Date.now();
+      if (decision === 'release_to_seller') {
+        releaseToSeller(d, 'Reviewer (USR-ADM-01)', 'DISPUTE_RULED_RELEASE', `Reviewer ruled for the seller on ${dp.id}. Note: "${note}".`);
+        showToast('Ruled for the seller', `Partner told to pay out ${naira(feeSplit(d).sellerPayout)}.`, 'emerald');
+      } else {
+        refundBuyer(d, 'Reviewer (USR-ADM-01)', 'DISPUTE_RULED_REFUND', `Reviewer ruled for the buyer on ${dp.id}. Note: "${note}".`);
+        showToast('Ruled for the buyer', `Partner told to refund ${naira(feeSplit(d).buyerTotal)}.`, 'amber');
+      }
+      renderApp();
+    }
+
+    // ---------- Timers ----------
+    function processAutoReleases() {
+      let changed = false;
+      state.deals.forEach((d) => {
+        if (d.status === 'proof_uploaded' && d.autoReleaseAt && d.autoReleaseAt <= Date.now()) {
+          releaseToSeller(d, 'System timer', 'AUTO_RELEASE', `The ${INSPECTION_HOURS}-hour window ended with no dispute.`);
+          changed = true;
+        }
+      });
+      return changed;
+    }
+    function updateCountdowns() {
+      document.querySelectorAll('[data-deadline]').forEach((el) => { el.textContent = remaining(Number(el.dataset.deadline) - Date.now()); });
+    }
+    function tick() {
+      if (processAutoReleases()) { renderApp(); showToast('Automatic payout', 'A 24-hour window ended with no dispute and the seller was paid.', 'emerald'); }
+      else updateCountdowns();
+    }
+    setInterval(tick, 15000);
+
+    // ---------- Demo-only controls ----------
+    function demoFastForward(id) {
+      const d = dealById(id);
+      if (!d || d.status !== 'proof_uploaded') return;
+      d.autoReleaseAt = Date.now() - 1000;
+      processAutoReleases();
+      renderApp();
+      showToast('Skipped 24 hours', 'The window ended with no dispute, so the seller was paid out.', 'emerald');
+    }
+    function demoMakeOverdue(id) {
+      const d = dealById(id);
+      if (!d || d.status !== 'funds_held') return;
+      d.deliveryDate = dateOffset(-1);
+      appendEvent(id, 'Demo control', 'DEMO_DATE_MOVED', 'Delivery date moved to yesterday to test the late-delivery path.');
+      renderApp();
+    }
+
+    // ---------- CSV export ----------
+    function exportEventsCsv() {
+      const cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const rows = [['event_id', 'deal', 'action', 'actor', 'summary', 'time']].concat(state.events.map((e) => [e.id, e.dealId, e.action, e.actor, e.summary, fmt(e.ts, true)]));
+      const blob = new Blob([rows.map((r) => r.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'safedeal_audit_log.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    // ================= RENDERERS =================
+    function updateHeaderNav() {
+      document.querySelectorAll('.role-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-role') === state.currentRole;
+        btn.className = 'role-btn flex-1 md:flex-initial whitespace-nowrap px-3 py-2 rounded-lg text-xs sm:text-sm transition flex items-center justify-center gap-1.5 relative ' +
+          (active ? 'bg-white text-emerald-950 font-bold shadow-sm' : 'text-emerald-100 font-semibold hover:bg-emerald-800/70');
+        if (active) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
+      });
+      const open = state.disputes.filter((d) => d.status === 'open').length;
+      const badge = document.getElementById('disputeBadge');
+      badge.textContent = open;
+      badge.style.display = open > 0 ? 'inline-block' : 'none';
+    }
+
+    // ----- Seller -----
+    function renderSellerView() {
+      const seller = userById(state.activeSellerId) || state.users.find((u) => u.role === 'seller');
+      const mine = state.deals.filter((d) => d.sellerId === seller.id);
+      const created = state.lastCreatedDealId ? dealById(state.lastCreatedDealId) : null;
+      const count = (s) => mine.filter((d) => d.status === s).length;
+      const stats = [
+        ['Awaiting payment', count('awaiting_payment'), 'bg-slate-100 text-slate-700 border-slate-200'],
+        ['Deliver now', count('funds_held'), 'bg-emerald-50 text-emerald-900 border-emerald-200'],
+        ['Buyer reviewing', count('proof_uploaded'), 'bg-sky-50 text-sky-900 border-sky-200'],
+        ['Disputed', count('disputed'), 'bg-rose-50 text-rose-900 border-rose-200'],
+        ['Done', count('completed') + count('refunded'), 'bg-white text-slate-700 border-slate-200']
+      ];
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 fade-in">
+          <div class="lg:col-span-5 space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="bg-emerald-900 text-white px-5 py-4">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Step 1: seller workspace</span>
+                  <span class="text-xs bg-emerald-800 px-2 py-0.5 rounded-md border border-emerald-600/50">App holds no funds</span>
+                </div>
+                <h2 class="font-bold text-lg mt-1">Create a protected deal link</h2>
+                <p class="text-xs text-emerald-200 mt-0.5">Send it on WhatsApp so a cautious buyer can pay upfront with protection.</p>
+              </div>
+              <form onsubmit="handleCreateDeal(event)" class="p-5 space-y-4" novalidate>
+                <div>
+                  <label for="actingSeller" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Acting as (demo profile)</label>
+                  <select id="actingSeller" onchange="setActiveSeller(this.value)" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                    ${state.users.filter((u) => u.role === 'seller').map((s) => `<option value="${esc(s.id)}" ${s.id === seller.id ? 'selected' : ''}>${esc(s.name)} (${esc(s.city)})</option>`).join('')}
+                  </select>
+                  <p class="text-[11px] text-slate-400 mt-1">Demo score ${seller.trustScore}% from ${seller.completedDeals} sample deliveries. Not a real rating.</p>
+                </div>
+                <div>
+                  <label for="dealItemInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Item <span class="text-rose-600">*</span></label>
+                  <input id="dealItemInput" type="text" required maxlength="120" placeholder="e.g. Samsung Galaxy A55 5G (256GB) + pouch" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="dealAmountInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Price (₦) <span class="text-rose-600">*</span></label>
+                    <input id="dealAmountInput" type="number" inputmode="numeric" min="500" max="${MAX_AMOUNT}" step="100" required placeholder="85000" oninput="updateFeePreview()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700" />
+                  </div>
+                  <div>
+                    <label for="dealDateInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Delivery date <span class="text-rose-600">*</span></label>
+                    <input id="dealDateInput" type="date" min="${todayLagos()}" value="${dateOffset(2)}" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="dealBuyerPhoneInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Buyer's WhatsApp number <span class="text-rose-600">*</span></label>
+                    <input id="dealBuyerPhoneInput" type="tel" inputmode="tel" required placeholder="0803 000 0000" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700" />
+                  </div>
+                  <div>
+                    <label for="dealFeePayerSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Who pays the fee</label>
+                    <select id="dealFeePayerSelect" onchange="updateFeePreview()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                      <option value="split">Split 50/50</option>
+                      <option value="buyer">Buyer pays</option>
+                      <option value="seller">Seller pays</option>
+                    </select>
+                  </div>
+                </div>
+                <p id="feePreview" class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2" aria-live="polite">Enter a price to see the fee split.</p>
+                <div>
+                  <label for="dealLandmarkInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Delivery point (address or landmark) <span class="text-rose-600">*</span></label>
+                  <textarea id="dealLandmarkInput" rows="2" required maxlength="200" placeholder="e.g. Opposite the big transformer after GTBank, Alekuwodo, Osogbo" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"></textarea>
+                  <p class="text-[11px] text-slate-400 mt-1"><i class="fa-solid fa-location-dot text-emerald-700" aria-hidden="true"></i> Completed deliveries build a record of working delivery points.</p>
+                </div>
+                <button type="submit" class="w-full py-3 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                  <i class="fa-brands fa-whatsapp text-base" aria-hidden="true"></i><span>Create deal link</span>
+                </button>
+              </form>
+            </div>
+
+            ${created && created.sellerId === seller.id ? `
+              <div class="bg-emerald-50 border-2 border-emerald-600 rounded-2xl p-4 shadow-sm fade-in">
+                <div class="flex items-center justify-between mb-2 gap-2">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-900"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i> Link ready (${esc(created.id)})</span>
+                  <button onclick="switchRole('buyer','${esc(created.id)}')" class="text-xs font-bold bg-emerald-800 text-white px-3 py-1.5 rounded-lg hover:bg-emerald-900 transition">Open buyer link <i class="fa-solid fa-arrow-up-right-from-square ml-1" aria-hidden="true"></i></button>
+                </div>
+                <div class="bg-white border border-emerald-200 rounded-xl p-2.5 text-xs font-mono-code text-emerald-950 flex items-center justify-between gap-2 mb-2.5">
+                  <span class="truncate">${esc(dealLink(created.id))}</span>
+                  <button onclick="copyDealLink('${esc(created.id)}')" class="shrink-0 px-2.5 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-sans font-bold">Copy</button>
+                </div>
+                <div class="text-[11px] font-bold text-emerald-900 uppercase tracking-wider mb-1">Message to send</div>
+                <div class="bg-white border border-emerald-200 rounded-xl p-3 text-xs text-slate-700 whitespace-pre-line leading-relaxed mb-2.5">${esc(whatsappText(created))}</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="copyDealMessage('${esc(created.id)}')" class="py-2 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-900 text-xs font-bold">Copy message</button>
+                  <a href="${esc(whatsappUrl(created))}" target="_blank" rel="noopener" class="py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-1.5"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Open WhatsApp</a>
+                </div>
+              </div>` : ''}
+          </div>
+
+          <div class="lg:col-span-7 space-y-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-bold text-base text-slate-900">${esc(seller.name)}: orders and escrow status</h2>
+                  <p class="text-xs text-slate-500">Upload proof once the partner confirms the money is held.</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5 mt-3">
+                ${stats.map((s) => `<span class="px-2.5 py-1 rounded-lg border text-[11px] font-bold ${s[2]}">${s[0]}: ${s[1]}</span>`).join('')}
+              </div>
+            </div>
+
+            ${mine.length === 0 ? `
+              <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+                <i class="fa-solid fa-link text-2xl text-emerald-700 mb-2" aria-hidden="true"></i>
+                <div class="font-bold text-slate-800">No deals yet</div>
+                <p class="text-xs mt-1">Create your first protected link on the left.</p>
+              </div>` : `<div class="space-y-3.5">${mine.map((d) => renderSellerDeal(d)).join('')}</div>`}
+          </div>
+        </div>`;
+    }
+
+    function renderSellerDeal(deal) {
+      const pay = paymentFor(deal.id), proof = proofFor(deal.id), dispute = disputeFor(deal.id), f = feeSplit(deal);
+      const overdue = isOverdue(deal);
+      const confirmingCancel = state.pendingCancelId === deal.id;
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm hover:border-emerald-300 transition">
+          <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
+            <div class="min-w-0">
+              <span class="font-mono-code text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${esc(deal.id)}</span>
+              <h3 class="font-bold text-base text-slate-900 mt-1.5 break-words">${esc(deal.item)}</h3>
+            </div>
+            <div class="text-right">
+              <div class="font-extrabold text-lg text-emerald-900">${naira(deal.amountNaira)}</div>
+              <div class="text-[11px] text-slate-500">You receive ${naira(f.sellerPayout)}</div>
+              <div class="text-[11px] text-slate-400">Fee ${naira(deal.feeNaira)} (${esc(deal.feePayer)} pays)</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 py-3 text-xs text-slate-600">
+            <div>
+              <span class="text-slate-400 block text-[11px]">Buyer and delivery date</span>
+              <span class="font-semibold text-slate-800">${formatPhone(deal.buyerPhone)}</span> &bull; <span>${esc(deal.deliveryDate)}</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block text-[11px]">Partner hold (${esc(pay ? pay.partnerRef : 'n/a')})</span>
+              <span class="font-semibold uppercase text-emerald-800">${esc(pay ? pay.status : 'awaiting')}</span>
+              <span class="text-slate-400 text-[11px]">(${pay ? fmt(pay.updatedAt) : ''})</span>
+            </div>
+            <div class="sm:col-span-2 bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+              <span class="text-[11px] font-bold text-slate-500 uppercase"><i class="fa-solid fa-location-dot text-emerald-700 mr-1" aria-hidden="true"></i> Delivery point:</span>
+              <span class="text-slate-800 font-medium">${esc(deal.landmark)}</span>
+            </div>
+          </div>
+
+          ${proof ? `
+            <div class="mb-3 bg-sky-50/70 border border-sky-200 rounded-xl p-2.5 flex items-center gap-3">
+              <img src="${esc(proof.photoDataUrl)}" alt="Proof thumbnail" class="w-16 h-12 object-cover rounded-lg border border-sky-200 shrink-0" />
+              <div class="text-xs min-w-0 flex-1">
+                <div class="font-bold text-sky-950">Proof uploaded ${fmt(proof.uploadedAt)}</div>
+                <div class="text-slate-600 truncate">${esc(proof.note)}</div>
+                ${deal.status === 'proof_uploaded' && deal.autoReleaseAt ? `<div class="text-sky-900 mt-0.5">Pays out automatically in <strong data-deadline="${deal.autoReleaseAt}">${remaining(deal.autoReleaseAt - Date.now())}</strong> unless the buyer disputes.</div>` : ''}
+              </div>
+            </div>` : ''}
+
+          ${deal.status === 'disputed' && dispute ? `
+            <div class="mb-3 bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs space-y-1.5">
+              <div class="font-bold text-rose-900"><i class="fa-solid fa-gavel mr-1" aria-hidden="true"></i> ${esc(dispute.id)}: ${esc(dispute.reason)}</div>
+              <div class="text-rose-900">Buyer says: "${esc(dispute.details)}"</div>
+              ${dispute.sellerResponse ? `<div class="bg-white border border-rose-200 rounded-lg p-2 text-slate-700"><strong>Your reply (${fmt(dispute.sellerResponse.at)}):</strong> "${esc(dispute.sellerResponse.text)}"</div>` : `
+                <label for="sellerReply-${esc(dispute.id)}" class="block font-bold text-rose-900 pt-1">Your reply to the reviewer</label>
+                <textarea id="sellerReply-${esc(dispute.id)}" rows="2" maxlength="600" placeholder="Explain what you delivered and add any evidence the reviewer should know about." class="w-full rounded-lg border border-rose-200 bg-white px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-rose-700"></textarea>
+                <button onclick="submitSellerResponse('${esc(dispute.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-bold">Send reply</button>`}
+            </div>` : ''}
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div>${statusBadge(deal.status, overdue)}</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="copyDealMessage('${esc(deal.id)}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-emerald-700" aria-hidden="true"></i> Copy message</button>
+              <button onclick="switchRole('buyer','${esc(deal.id)}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 transition flex items-center gap-1.5"><i class="fa-solid fa-eye" aria-hidden="true"></i> Buyer link</button>
+              ${deal.status === 'funds_held' ? `<button onclick="openProofModal('${esc(deal.id)}')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-800 hover:bg-emerald-900 text-white shadow-sm transition flex items-center gap-1.5"><i class="fa-solid fa-camera" aria-hidden="true"></i> Upload proof</button>` : ''}
+              ${deal.status === 'disputed' ? `<button onclick="switchRole('admin')" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-700 hover:bg-rose-800 text-white transition flex items-center gap-1.5"><i class="fa-solid fa-gavel" aria-hidden="true"></i> See in review queue</button>` : ''}
+              ${deal.status === 'awaiting_payment' ? (confirmingCancel ? `
+                <button onclick="cancelDeal('${esc(deal.id)}')" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-700 hover:bg-rose-800 text-white">Yes, cancel deal</button>
+                <button onclick="keepDeal()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Keep it</button>` : `
+                <button onclick="requestCancel('${esc(deal.id)}')" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 hover:bg-rose-50 border border-rose-200">Cancel deal</button>`) : ''}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // ----- Buyer -----
+
+    // ---------- Language (buyer page) ----------
+    // DRAFT translations written by Claude. They have NOT been checked by native speakers.
+    const LANGS = [
+      { code: 'en', label: 'English' },
+      { code: 'yo', label: 'Yorùbá' },
+      { code: 'ha', label: 'Hausa' },
+      { code: 'ig', label: 'Igbo' },
+      { code: 'fr', label: 'Français' }
+    ];
+    const LANG_KEY = 'safedeal_ng_proto_lang';
+    let buyerLang = (() => { try { const v = localStorage.getItem(LANG_KEY); return LANGS.some((l) => l.code === v) ? v : 'en'; } catch (e) { return 'en'; } })();
+    const I18N = {
+      noAccount:      { en: 'No account needed', yo: 'Kò nílò akaunti', ha: 'Ba sai kana da asusu ba', ig: 'Ị chọghị akaụntụ', fr: 'Aucun compte nécessaire' },
+      seller:         { en: 'Seller', yo: 'Olùtajà', ha: 'Mai sayarwa', ig: 'Onye na-ere ahịa', fr: 'Vendeur' },
+      itemPrice:      { en: 'Item price', yo: 'Owó ọjà', ha: 'Farashin kaya', ig: 'Ọnụ ahịa ngwongwo', fr: "Prix de l'article" },
+      feeShare:       { en: 'Protection fee (your share)', yo: 'Owó ààbò (ìpín tìrẹ)', ha: 'Kuɗin kariya (rabonka)', ig: 'Ụgwọ nchekwa (òkè gị)', fr: 'Frais de protection (votre part)' },
+      total:          { en: 'Total you pay', yo: 'Àpapọ̀ tí o máa san', ha: 'Jimillar da za ka biya', ig: 'Ngụkọta ị ga-akwụ', fr: 'Total à payer' },
+      yourNumber:     { en: 'Your number', yo: 'Nọ́ńbà rẹ', ha: 'Lambarka', ig: 'Nọmba gị', fr: 'Votre numéro' },
+      deliveryDate:   { en: 'Delivery date', yo: 'Ọjọ́ ìfijíṣẹ́', ha: 'Ranar isarwa', ig: 'Ụbọchị nnyefe', fr: 'Date de livraison' },
+      deliveryPoint:  { en: 'Delivery point', yo: 'Ibi ìfijíṣẹ́', ha: 'Wurin isarwa', ig: 'Ebe nnyefe', fr: 'Lieu de livraison' },
+      protectedTitle: { en: 'How your money is protected', yo: 'Bí a ṣe ń dáàbò bo owó rẹ', ha: 'Yadda ake kare kuɗinka', ig: 'Otú e si echekwa ego gị', fr: 'Comment votre argent est protégé' },
+      protectedBody:  {
+        yo: 'SafeDeal NG kì í tọ́jú owó rẹ. Ó máa lọ sí ọ̀dọ̀ alábàáṣiṣẹ́pọ̀ ìsanwó tó ní ìwé àṣẹ ({ref}, ìdánwò), a ó sì san án fún olùtajà lẹ́yìn tí o bá jẹ́rìí pé o ti gba ọjà nìkan, tàbí lẹ́yìn wákàtí {h} láì sí àríyànjiyàn.',
+        ha: 'SafeDeal NG ba ya riƙe kuɗinka. Yana tafiya ne zuwa abokin hada-hadar biyan kuɗi mai lasisi ({ref}, gwaji), kuma ana biyan mai sayarwa ne kawai bayan ka tabbatar an kawo maka kaya, ko bayan awanni {h} ba tare da jayayya ba.',
+        ig: "SafeDeal NG anaghị ejide ego gị. Ọ na-aga n'aka onye mmekọ ịkwụ ụgwọ nwere ikikere ({ref}, nnwale), a na-akwụ onye na-ere ahịa naanị mgbe ị kwadoro na ị natara ya, ma ọ bụ mgbe awa {h} gafere na-enweghị esemokwu.",
+        fr: "SafeDeal NG ne détient jamais votre argent. Il va chez un partenaire de paiement agréé ({ref}, test) et n'est versé au vendeur qu'après votre confirmation de livraison, ou après {h} heures sans litige."
+      },
+      payBtn:         { en: 'Pay {amt} into the partner hold', yo: 'San {amt} sínú ìpamọ́ alábàáṣiṣẹ́pọ̀', ha: 'Biya {amt} a hannun abokin tarayya', ig: "Kwụọ {amt} n'ime nchekwa onye mmekọ", fr: 'Payer {amt} dans le séquestre du partenaire' },
+      fundsHeld:      { en: 'Funds held. Waiting for the seller to deliver', yo: 'A ti gba owó dúró. À ń dúró de olùtajà láti fi ọjà ránṣẹ́', ha: 'An riƙe kuɗin. Ana jiran mai sayarwa ya kawo kaya', ig: 'E jidere ego. Ana-echere onye na-ere ahịa ka o nyefee', fr: 'Fonds bloqués. En attente de la livraison du vendeur' },
+      overdue:        { en: 'The agreed delivery date has passed', yo: 'Ọjọ́ ìfijíṣẹ́ tí a jọ ṣe àdéhùn ti kọjá', ha: 'Ranar isarwa da aka yi yarjejeniya ta wuce', ig: 'Ụbọchị nnyefe e kwenyere na ya agafeela', fr: 'La date de livraison convenue est passée' },
+      proofTitle:     { en: "Seller's proof of delivery", yo: 'Ẹ̀rí ìfijíṣẹ́ olùtajà', ha: 'Shaidar isarwa ta mai sayarwa', ig: 'Ihe àmà nnyefe nke onye na-ere ahịa', fr: 'Preuve de livraison du vendeur' },
+      sellerNote:     { en: "Seller's note", yo: 'Àkọsílẹ̀ olùtajà', ha: 'Bayanin mai sayarwa', ig: 'Ihe odee onye na-ere ahịa', fr: 'Note du vendeur' },
+      otpTitle:       { en: 'Confirm it is you', yo: 'Jẹ́rìí pé ìwọ ni', ha: 'Tabbatar kai ne', ig: 'Kwado na ọ bụ gị', fr: "Confirmez que c'est vous" },
+      verify:         { en: 'Verify', yo: 'Ṣàyẹ̀wò', ha: 'Tabbatar', ig: 'Nyochaa', fr: 'Vérifier' },
+      confirmBtn:     { en: 'Confirm delivery and pay out', yo: 'Jẹ́rìí ìfijíṣẹ́, kí a sanwó', ha: 'Tabbatar da isarwa kuma a biya', ig: 'Kwado nnyefe ma kwụọ ụgwọ', fr: 'Confirmer la livraison et payer' },
+      disputeBtn:     { en: 'Raise a dispute', yo: 'Gbé àríyànjiyàn dìde', ha: 'Tayar da jayayya', ig: 'Welite esemokwu', fr: 'Ouvrir un litige' },
+      completed:      { en: 'Deal complete. Seller paid.', yo: 'Òwò parí. A ti san olùtajà.', ha: 'An kammala ciniki. An biya mai sayarwa.', ig: 'Azụmahịa agwụla. A kwụọla onye na-ere ahịa.', fr: 'Transaction terminée. Vendeur payé.' }
+    };
+    function t(key, vars) {
+      const row = I18N[key] || {};
+      let out = row[buyerLang] || row.en || key;
+      if (vars) Object.keys(vars).forEach((k) => { out = out.split('{' + k + '}').join(String(vars[k])); });
+      return out;
+    }
+    function setBuyerLang(code) {
+      if (!LANGS.some((l) => l.code === code)) return;
+      buyerLang = code;
+      try { localStorage.setItem(LANG_KEY, code); } catch (e) { /* storage may be blocked */ }
+      renderApp();
+    }
+
+    // Hand-written sample for the concept preview. This is NOT produced by any speech or translation model.
+    const VOICE_SAMPLE = {
+      yo: 'Mo ti fi ọjà náà ránṣẹ́. Màá dé Òkè-Fìá lọ́la, ní agogo méjì ọ̀sán.',
+      en: 'I have sent the item. I will reach Oke-Fia tomorrow at two in the afternoon.',
+      ha: 'Na aika kayan. Zan isa Oke-Fia gobe da ƙarfe biyu na rana.',
+      ig: "Ezitela m ngwongwo ahụ. M ga-erute Oke-Fia echi n'elekere abụọ ehihie.",
+      fr: "J'ai expédié l'article. J'arriverai à Oke-Fia demain à deux heures de l'après-midi."
+    };
+    function languageBarHtml() {
+      return `
+        <div class="bg-white rounded-2xl border-2 border-emerald-700 p-3 shadow-sm" id="langBar">
+          <div class="flex items-center gap-2 text-xs font-extrabold text-emerald-900 mb-2"><i class="fa-solid fa-language text-emerald-700 text-base" aria-hidden="true"></i> Pick your language</div>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Language">
+            ${LANGS.map((l) => `<button type="button" data-lang="${l.code}" aria-pressed="${l.code === buyerLang}" onclick="setBuyerLang('${l.code}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${l.code === buyerLang ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-emerald-50'}">${l.label}</button>`).join('')}
+          </div>
+          <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">Buyers in other regions can read a deal in their own language. Draft translations, not yet checked by native speakers. The deal terms (item, price, date, delivery point) stay exactly as the seller typed them.</p>
+        </div>`;
+    }
+    function voicePreviewHtml() {
+      const target = buyerLang === 'yo' ? 'en' : buyerLang;
+      const label = (LANGS.find((l) => l.code === target) || LANGS[0]).label;
+      const bars = [6, 12, 8, 18, 10, 22, 14, 9, 20, 12, 7, 16, 24, 11, 8, 15, 19, 9, 13, 6, 10, 17, 8, 12]
+        .map((h) => `<span class="inline-block w-1 rounded-full bg-violet-400" style="height:${h}px"></span>`).join('');
+      return `
+        <div id="voicePreview" class="bg-white rounded-2xl border-2 border-violet-300 p-4 text-xs space-y-3 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-extrabold text-sm text-violet-950"><i class="fa-solid fa-microphone-lines text-violet-700 mr-1" aria-hidden="true"></i> Voice note, in your language</div>
+            <span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-900 border border-violet-300 text-[11px] font-bold whitespace-nowrap">Concept preview</span>
+          </div>
+          <p class="text-[11px] text-violet-900 bg-violet-50 border border-violet-200 rounded-lg p-2 leading-relaxed"><strong>Sample only.</strong> This text was written by hand to show the idea. Real voice translation is still being tested and will make mistakes. It would never decide a deal or a dispute.</p>
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            <i class="fa-solid fa-play text-slate-400" aria-hidden="true"></i>
+            <div class="flex items-center gap-[3px] h-6 flex-1 overflow-hidden" aria-hidden="true">${bars}</div>
+            <span class="font-mono-code text-slate-500">0:12 · Yorùbá</span>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold uppercase text-slate-500 mb-0.5">Written down (Yorùbá)</div>
+            <p class="text-slate-800 leading-relaxed">"${esc(VOICE_SAMPLE.yo)}"</p>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold uppercase text-slate-500 mb-0.5">In ${esc(label)}</div>
+            <p class="text-slate-900 font-semibold leading-relaxed">"${esc(VOICE_SAMPLE[target])}"</p>
+          </div>
+        </div>`;
+    }
+
+    function renderBuyerView() {
+      const deal = dealById(state.selectedBuyerDealId) || state.deals[0];
+      if (!deal) return `<div class="p-6 bg-white rounded-2xl">No deals yet. Create one in the Seller view.</div>`;
+      const seller = userById(deal.sellerId), pay = paymentFor(deal.id), proof = proofFor(deal.id), dispute = disputeFor(deal.id);
+      const f = feeSplit(deal), overdue = isOverdue(deal), verified = !!state.verified[deal.id];
+      const needsBuyerAction = deal.status === 'proof_uploaded' || overdue;
+      const hasProof = ['proof_uploaded', 'completed', 'disputed', 'refunded'].includes(deal.status) && proof;
+
+      return `
+        <div class="max-w-xl mx-auto space-y-4 fade-in">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <label for="dealPicker" class="text-xs font-semibold text-slate-600 flex items-center gap-1.5"><i class="fa-solid fa-link text-emerald-700" aria-hidden="true"></i> Previewing the buyer's link for:</label>
+            <select id="dealPicker" onchange="switchRole('buyer', this.value)" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700">
+              ${state.deals.map((d) => `<option value="${esc(d.id)}" ${d.id === deal.id ? 'selected' : ''}>${esc(d.id)}: ${esc(d.item.slice(0, 30))}${d.item.length > 30 ? '…' : ''} (${esc(d.status.replace(/_/g, ' '))})</option>`).join('')}
+            </select>
+          </div>
+
+          ${languageBarHtml()}
+
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden">
+            <div class="bg-emerald-900 text-white p-5">
+              <div class="flex items-center justify-between text-xs text-emerald-200 mb-2">
+                <span class="inline-flex items-center gap-1 font-semibold"><i class="fa-solid fa-user-check text-emerald-300" aria-hidden="true"></i> ${t('noAccount')}</span>
+                <span class="font-mono-code bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-700">${esc(deal.id)}</span>
+              </div>
+              <h2 class="text-lg sm:text-xl font-extrabold leading-snug break-words">${esc(deal.item)}</h2>
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-emerald-800/80 text-xs">
+                <div>
+                  <span class="text-emerald-300 block text-[11px]">${t('seller')} (demo)</span>
+                  <span class="font-bold text-white">${esc(seller ? seller.name : deal.sellerId)}</span>
+                  <span class="text-emerald-200">${esc(seller ? seller.handle || '' : '')}</span>
+                </div>
+                <div class="bg-emerald-800/90 border border-emerald-600/60 px-3 py-1.5 rounded-xl text-right">
+                  <div class="font-extrabold text-emerald-300 text-sm">${seller ? seller.trustScore : '-'}% demo score</div>
+                  <div class="text-[11px] text-emerald-100">${seller ? seller.completedDeals : 0} sample deliveries</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-5 space-y-4">
+              <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+                <div class="flex items-center justify-between text-xs text-slate-500 mb-1"><span>${t('itemPrice')}</span><span class="font-semibold text-slate-800">${naira(deal.amountNaira)}</span></div>
+                <div class="flex items-center justify-between text-xs text-slate-500 pb-2.5 border-b border-slate-200"><span>${t('feeShare')}</span><span class="font-semibold text-slate-800">${naira(f.buyer)}</span></div>
+                <div class="flex items-center justify-between pt-2.5"><span class="font-bold text-sm text-slate-900">${t('total')}</span><span class="font-extrabold text-2xl text-emerald-900">${naira(f.buyerTotal)}</span></div>
+              </div>
+
+              <div class="space-y-2.5 text-xs">
+                <div class="flex items-center justify-between gap-2"><span class="text-slate-500 font-medium">Stage:</span><div class="text-right">${statusBadge(deal.status, overdue)}</div></div>
+                <div class="flex items-center justify-between"><span class="text-slate-500 font-medium">${t('yourNumber')}:</span><span class="font-bold text-slate-800">${formatPhone(deal.buyerPhone)}</span></div>
+                <div class="flex items-center justify-between"><span class="text-slate-500 font-medium">${t('deliveryDate')}:</span><span class="font-bold text-slate-800">${esc(deal.deliveryDate)}</span></div>
+                <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                  <span class="text-[11px] font-bold uppercase text-slate-500 block mb-0.5"><i class="fa-solid fa-location-dot text-emerald-700 mr-1" aria-hidden="true"></i> ${t('deliveryPoint')}</span>
+                  <span class="text-slate-800 font-medium">${esc(deal.landmark)}</span>
+                </div>
+              </div>
+
+              <div class="bg-emerald-50/90 border border-emerald-200 rounded-2xl p-3.5 text-xs text-emerald-950 flex items-start gap-3">
+                <i class="fa-solid fa-building-columns text-emerald-700 text-base mt-0.5" aria-hidden="true"></i>
+                <div>
+                  <div class="font-bold">${t('protectedTitle')}</div>
+                  <p class="text-emerald-900/90 mt-0.5 leading-relaxed">${buyerLang === 'en' ? `SafeDeal NG <strong>never holds your money</strong>. It goes to a licensed payment partner (${esc(pay ? pay.partnerRef : '')}, sandbox) and is paid to the seller <em>only</em> after you confirm delivery, or after ${INSPECTION_HOURS} hours with no dispute.` : esc(t('protectedBody', { ref: pay ? pay.partnerRef : '', h: INSPECTION_HOURS }))}</p>
+                </div>
+              </div>
+
+              ${deal.status === 'awaiting_payment' ? `
+                <div class="pt-2">
+                  <button onclick="simulateBuyerPayment('${esc(deal.id)}')" class="w-full py-3.5 px-5 rounded-2xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-lock" aria-hidden="true"></i><span>${esc(t('payBtn', { amt: naira(f.buyerTotal) }))}</span>
+                  </button>
+                  <p class="text-center text-[11px] text-slate-400 mt-2">Simulated. A real checkout would be a bank transfer or card payment with the partner.</p>
+                </div>` : ''}
+
+              ${deal.status === 'funds_held' ? `
+                <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-center space-y-2">
+                  <div class="w-10 h-10 rounded-full bg-sky-100 text-sky-800 flex items-center justify-center mx-auto"><i class="fa-solid fa-truck-fast text-lg" aria-hidden="true"></i></div>
+                  <div class="font-bold text-sm text-sky-950">${esc(t(overdue ? 'overdue' : 'fundsHeld'))}</div>
+                  <p class="text-xs text-sky-900/80">${naira(f.buyerTotal)} is locked with the partner. ${overdue ? 'You can ask for a refund below.' : 'The seller will upload proof of delivery here for you to check.'}</p>
+                  ${overdue ? '' : `<button onclick="switchRole('seller')" class="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-sky-800 hover:text-sky-950 underline">Switch to the seller view to upload proof <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>`}
+                </div>` : ''}
+
+              ${hasProof ? `
+                <div class="border-t border-slate-200 pt-4 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h3 class="font-extrabold text-sm text-slate-900"><i class="fa-solid fa-camera-retro text-emerald-700 mr-1" aria-hidden="true"></i> ${t('proofTitle')}</h3>
+                    <span class="text-[11px] text-slate-500">${fmt(proof.uploadedAt)}</span>
+                  </div>
+                  <div class="rounded-2xl border border-slate-200 overflow-hidden bg-slate-50">
+                    <img src="${esc(proof.photoDataUrl)}" alt="Proof of delivery" class="w-full max-h-56 object-contain bg-white border-b border-slate-200" />
+                    <div class="p-3 text-xs">
+                      <div class="font-bold text-slate-800 mb-0.5">${t('sellerNote')}</div>
+                      <p class="text-slate-600 leading-relaxed">"${esc(proof.note)}"</p>
+                    </div>
+                  </div>
+                </div>` : ''}
+
+              ${needsBuyerAction && !verified ? `
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-950 space-y-2">
+                  <div class="font-bold"><i class="fa-solid fa-mobile-screen mr-1" aria-hidden="true"></i> ${t('otpTitle')}</div>
+                  <p>Before you confirm delivery or dispute, enter the one-time code sent to ${formatPhone(deal.buyerPhone)}. Anyone with the link could otherwise release your money.</p>
+                  <div class="flex gap-2">
+                    <label for="otpInput" class="sr-only">One-time code</label>
+                    <input id="otpInput" inputmode="numeric" maxlength="6" placeholder="4-digit code" class="flex-1 min-w-0 rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-600" />
+                    <button onclick="verifyBuyer('${esc(deal.id)}')" class="shrink-0 px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold">${t('verify')}</button>
+                  </div>
+                  <p class="text-[11px] text-amber-800">Demo code: <span class="font-mono-code font-bold">${DEMO_OTP}</span>. A real app sends it by SMS or WhatsApp.</p>
+                </div>` : ''}
+
+              ${deal.status === 'proof_uploaded' ? `
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-center justify-between gap-2">
+                  <span><i class="fa-solid fa-clock mr-1" aria-hidden="true"></i> Check window open:</span>
+                  <span class="font-bold"><span data-deadline="${deal.autoReleaseAt}">${remaining(deal.autoReleaseAt - Date.now())}</span> left before automatic payout</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button onclick="confirmBuyerDelivery('${esc(deal.id)}')" ${verified ? '' : 'disabled'} class="py-3.5 px-4 rounded-2xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>${t('confirmBtn')}</span></button>
+                  <button onclick="openDisputeModal('${esc(deal.id)}')" ${verified ? '' : 'disabled'} class="py-3.5 px-4 rounded-2xl bg-white hover:bg-rose-50 text-rose-700 border-2 border-rose-200 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>${t('disputeBtn')}</span></button>
+                </div>` : ''}
+
+              ${overdue ? `
+                <button onclick="openDisputeModal('${esc(deal.id)}')" ${verified ? '' : 'disabled'} class="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-rose-50 text-rose-700 border-2 border-rose-200 font-bold text-sm transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span>Ask for a refund: seller is late</span></button>` : ''}
+
+              ${deal.status === 'completed' ? `
+                <div class="bg-emerald-50 border border-emerald-300 rounded-2xl p-4 text-center space-y-1">
+                  <div class="font-extrabold text-sm text-emerald-950"><i class="fa-solid fa-circle-check text-emerald-700 mr-1" aria-hidden="true"></i> ${t('completed')}</div>
+                  <p class="text-xs text-emerald-900">Release instruction sent to the partner (${esc(pay ? pay.partnerRef : '')}). This delivery is added to the record.</p>
+                </div>` : ''}
+
+              ${deal.status === 'disputed' && dispute ? `
+                <div class="bg-rose-50 border border-rose-300 rounded-2xl p-4 space-y-1.5 text-xs">
+                  <div class="font-extrabold text-sm text-rose-900"><i class="fa-solid fa-gavel mr-1" aria-hidden="true"></i> Dispute ${esc(dispute.id)}: payout frozen</div>
+                  <div class="text-rose-800"><strong>Reason:</strong> ${esc(dispute.reason)}</div>
+                  <div class="text-rose-800"><strong>Your statement:</strong> "${esc(dispute.details)}"</div>
+                  <div class="text-rose-800"><strong>Seller's reply:</strong> ${dispute.sellerResponse ? '"' + esc(dispute.sellerResponse.text) + '"' : 'not yet received'}</div>
+                  <button onclick="switchRole('admin')" class="font-bold underline text-rose-900 hover:text-rose-950">Open the review queue to decide &rarr;</button>
+                </div>` : ''}
+
+              ${deal.status === 'refunded' ? `
+                <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 text-center space-y-1">
+                  <div class="font-extrabold text-sm text-amber-950"><i class="fa-solid fa-rotate-left text-amber-700 mr-1" aria-hidden="true"></i> Refunded to you</div>
+                  <p class="text-xs text-amber-900">After review, the partner (${esc(pay ? pay.partnerRef : '')}) was told to refund <strong>${naira(f.buyerTotal)}</strong>.</p>
+                </div>` : ''}
+
+              ${deal.status === 'cancelled' ? `<div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center text-xs text-slate-600">The seller cancelled this deal before payment. No money moved.</div>` : ''}
+
+              <details class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <summary class="cursor-pointer font-bold text-slate-800">Deal rules (draft, to be confirmed)</summary>
+                <ul class="list-disc pl-4 mt-2 space-y-1">
+                  <li>You have ${INSPECTION_HOURS} hours after proof is uploaded to confirm or dispute.</li>
+                  <li>With no dispute, the seller is paid automatically when the window ends.</li>
+                  <li>Proof is a photo and a note. The app cannot verify where or when a photo was taken.</li>
+                  <li>If the seller has not delivered by the agreed date, you can ask for a refund.</li>
+                  <li>A person reviews every dispute and writes down the reason for the ruling.</li>
+                  <li>If you win, the partner refunds ${naira(f.buyerTotal)}, including your fee share. Fees shown are illustrative.</li>
+                </ul>
+              </details>
+            </div>
+          </div>
+
+          ${voicePreviewHtml()}
+
+          ${(deal.status === 'proof_uploaded' || deal.status === 'funds_held') ? `
+            <div class="border-2 border-dashed border-slate-300 rounded-2xl p-3 text-xs text-slate-600 bg-white">
+              <div class="font-bold text-slate-700 mb-1.5"><i class="fa-solid fa-wand-magic-sparkles mr-1" aria-hidden="true"></i> Demo controls (not part of the product)</div>
+              <div class="flex flex-wrap gap-2">
+                ${deal.status === 'proof_uploaded' ? `<button onclick="demoFastForward('${esc(deal.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">Skip ahead ${INSPECTION_HOURS} hours</button>` : ''}
+                ${deal.status === 'funds_held' && !overdue ? `<button onclick="demoMakeOverdue('${esc(deal.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">Pretend the delivery date has passed</button>` : ''}
+              </div>
+            </div>` : ''}
+        </div>`;
+    }
+
+    // ----- Admin -----
+    function renderAdminView() {
+      const open = state.disputes.filter((d) => d.status === 'open');
+      const resolved = state.disputes.filter((d) => d.status === 'resolved');
+      return `
+        <div class="space-y-6 fade-in">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-rose-700">Dispute review queue</div>
+              <h2 class="text-lg font-extrabold text-slate-900 mt-0.5">Compare the claim, the proof and the reply, then rule</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Each ruling is logged with a written reason and sends a release or refund order to the partner.</p>
+              <p class="text-[11px] text-amber-800 mt-1"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Prototype: this screen has no sign-in. In the real app only an admin role signed in with Clerk can open it.</p>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <div class="px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-center"><div class="font-extrabold text-lg text-rose-800 leading-none">${open.length}</div><div class="text-[11px] font-semibold text-rose-700 mt-1">Open</div></div>
+              <div class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-center"><div class="font-extrabold text-lg text-emerald-800 leading-none">${resolved.length}</div><div class="text-[11px] font-semibold text-emerald-700 mt-1">Resolved</div></div>
+            </div>
+          </div>
+
+          ${open.length === 0 ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+              <div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto mb-3"><i class="fa-solid fa-check-double text-xl" aria-hidden="true"></i></div>
+              <h3 class="font-bold text-base text-slate-900">No open disputes</h3>
+              <p class="text-xs text-slate-500 max-w-md mx-auto mt-1">To test one, open the Buyer link on a deal with uploaded proof, verify the phone and raise a dispute.</p>
+            </div>` : open.map((dp) => renderAdminDispute(dp)).join('')}
+
+          ${resolved.length > 0 ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h3 class="font-bold text-sm text-slate-900">Past rulings</h3>
+              <div class="space-y-2.5">
+                ${resolved.map((d) => `
+                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-mono-code font-bold text-slate-800">${esc(d.id)} (${esc(d.dealId)})</span>
+                        <span class="px-2 py-0.5 rounded font-bold uppercase text-[10px] ${d.decision === 'release_to_seller' ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}">${d.decision === 'release_to_seller' ? 'Paid to seller' : 'Refunded to buyer'}</span>
+                      </div>
+                      <p class="text-slate-700 mt-1"><strong>Reason:</strong> "${esc(d.decisionNote)}"</p>
+                    </div>
+                    <div class="text-slate-500 text-[11px] shrink-0">Decided by ${esc(d.decidedBy)}<br/>${fmt(d.resolvedAt)}</div>
+                  </div>`).join('')}
+              </div>
+            </div>` : ''}
+        </div>`;
+    }
+
+    function renderAdminDispute(dispute) {
+      const deal = dealById(dispute.dealId), seller = deal ? userById(deal.sellerId) : null;
+      const pay = paymentFor(dispute.dealId), proof = proofFor(dispute.dealId);
+      const events = state.events.filter((e) => e.dealId === dispute.dealId);
+      const f = deal ? feeSplit(deal) : { sellerPayout: 0, buyerTotal: 0 };
+      return `
+        <div class="bg-white rounded-2xl border-2 border-rose-200 shadow-sm overflow-hidden">
+          <div class="bg-rose-900 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="font-mono-code text-xs font-bold bg-rose-950 px-2.5 py-1 rounded border border-rose-700">${esc(dispute.id)}</span>
+              <span class="font-bold text-sm">${esc(deal ? deal.id : '')}: ${esc(deal ? deal.item : '')}</span>
+            </div>
+            <div class="text-xs text-rose-200">Opened ${fmt(dispute.createdAt)} &bull; Held: <strong class="text-white">${deal ? naira(f.buyerTotal) : ''}</strong></div>
+          </div>
+
+          <div class="p-5 grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="space-y-3">
+              <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-rose-800 mb-1"><i class="fa-solid fa-user-shield mr-1" aria-hidden="true"></i> Buyer's claim</div>
+                <div class="font-bold text-sm text-rose-950">${esc(dispute.reason)}</div>
+                <p class="text-xs text-rose-900 mt-1.5 leading-relaxed bg-white p-2.5 rounded-lg border border-rose-200">"${esc(dispute.details)}"</p>
+                <div class="text-[11px] text-rose-700 mt-2">Buyer: <strong>${deal ? formatPhone(deal.buyerPhone) : ''}</strong></div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1.5">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600"><i class="fa-solid fa-store mr-1" aria-hidden="true"></i> Seller's reply</div>
+                ${dispute.sellerResponse ? `<p class="text-slate-800 bg-white p-2.5 rounded-lg border border-slate-200">"${esc(dispute.sellerResponse.text)}"</p><div class="text-[11px] text-slate-400">${fmt(dispute.sellerResponse.at)}</div>` : `<p class="text-slate-500">No reply yet. Consider waiting for the seller before ruling.</p>`}
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1.5">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">Deal terms</div>
+                <div><span class="text-slate-500">Seller:</span> <strong>${esc(seller ? seller.name : '')}</strong></div>
+                <div><span class="text-slate-500">Agreed delivery:</span> <strong>${esc(deal ? deal.deliveryDate : '')}</strong></div>
+                <div><span class="text-slate-500">Delivery point:</span> <strong>${esc(deal ? deal.landmark : '')}</strong></div>
+                <div><span class="text-slate-500">Partner ref:</span> <span class="font-mono-code">${esc(pay ? pay.partnerRef : '')}</span> (${esc(pay ? pay.status : '')})</div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600"><i class="fa-solid fa-camera text-emerald-700 mr-1" aria-hidden="true"></i> Seller's proof</div>
+              ${proof ? `
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  <img src="${esc(proof.photoDataUrl)}" alt="Seller proof of delivery" class="w-full h-44 object-contain bg-white border-b border-slate-200" />
+                  <div class="p-3 text-xs space-y-1">
+                    <div class="text-[11px] text-slate-500">Uploaded by <strong>${esc(proof.uploadedBy)}</strong> at ${fmt(proof.uploadedAt)}</div>
+                    <p class="text-slate-800 font-medium leading-relaxed">"${esc(proof.note)}"</p>
+                  </div>
+                </div>` : `<div class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">The seller never uploaded proof.</div>`}
+            </div>
+
+            <div class="flex flex-col justify-between space-y-4">
+              <div>
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-2"><i class="fa-solid fa-clock-rotate-left text-slate-500 mr-1" aria-hidden="true"></i> Deal history</div>
+                <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  ${events.map((ev) => `
+                    <div class="text-[11px] bg-slate-50 border border-slate-200 rounded-lg p-2">
+                      <div class="font-mono-code font-bold text-slate-700">${esc(ev.action)}</div>
+                      <div class="text-slate-600 mt-0.5">${esc(ev.summary)}</div>
+                      <div class="text-slate-400 text-[10px] mt-0.5">${fmt(ev.ts, true)}</div>
+                    </div>`).join('')}
+                </div>
+              </div>
+              <div class="bg-slate-900 text-white rounded-xl p-3.5 space-y-3">
+                <div class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Rule on this dispute</div>
+                <div>
+                  <label for="adminNote-${esc(dispute.id)}" class="block text-[11px] text-slate-300 mb-1">Written reason (required, kept in the log):</label>
+                  <textarea id="adminNote-${esc(dispute.id)}" rows="2" maxlength="400" placeholder="e.g. The proof shows blue fabric but the deal says emerald; refunding the buyer." class="w-full rounded-lg bg-slate-800 border border-slate-700 text-white text-xs p-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button onclick="resolveAdminDispute('${esc(dispute.id)}','release_to_seller')" class="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-check" aria-hidden="true"></i> Pay seller ${naira(f.sellerPayout)}</button>
+                  <button onclick="resolveAdminDispute('${esc(dispute.id)}','refund_buyer')" class="py-2.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Refund buyer ${naira(f.buyerTotal)}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // ----- Audit and data -----
+    function renderAuditView() {
+      const events = [...state.events].reverse();
+      const heldByPartner = state.deals.filter((d) => { const p = paymentFor(d.id); return p && p.status === 'held'; }).reduce((sum, d) => sum + feeSplit(d).buyerTotal, 0);
+      const table = (name, note, head, rows) => `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+            <h3 class="font-bold text-xs text-slate-900"><code class="font-mono-code text-emerald-900 text-sm">${name}</code></h3>
+            <span class="text-[11px] text-slate-500 text-right">${note}</span>
+          </div>
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">
+            <thead><tr class="bg-slate-100/70 text-slate-600 border-b border-slate-200 font-mono-code text-[11px]">${head.map((h) => `<th scope="col" class="py-2 px-3">${h}</th>`).join('')}</tr></thead>
+            <tbody class="divide-y divide-slate-100">${rows}</tbody>
+          </table></div>
+        </div>`;
+
+      return `
+        <div class="space-y-6 fade-in">
+          <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-sm border border-slate-800">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-mono-code uppercase tracking-wider text-emerald-400">Convex data model and append-only log</span>
+                <h2 class="text-lg font-extrabold mt-0.5">Live tables and audit trail</h2>
+                <p class="text-xs text-slate-300 mt-1 max-w-2xl">As in the sketch: status changes run only in server code and each one adds a row to <code class="font-mono-code text-emerald-300">events</code>. The <code class="font-mono-code text-emerald-300">payments</code> table mirrors what the partner reports and is not the source of truth.</p>
+              </div>
+              <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-2.5 text-xs font-mono-code shrink-0 space-y-0.5">
+                <div class="text-slate-400">Events logged: <strong class="text-emerald-400">${state.events.length}</strong></div>
+                <div class="text-slate-400">Held by the app: <strong class="text-emerald-400">${naira(0)}</strong></div>
+                <div class="text-slate-400">Held by the partner (sandbox): <strong class="text-emerald-400">${naira(heldByPartner)}</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2"><i class="fa-solid fa-list-check text-emerald-700" aria-hidden="true"></i><h3 class="font-bold text-sm text-slate-900"><code class="font-mono-code text-emerald-900">events</code> (newest first)</h3></div>
+              <button onclick="exportEventsCsv()" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200"><i class="fa-solid fa-file-csv mr-1" aria-hidden="true"></i> Download CSV</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead><tr class="bg-slate-100/80 text-slate-600 border-b border-slate-200 font-mono-code text-[11px]">
+                  ${['Event', 'Deal', 'Action', 'Actor', 'What happened', 'When'].map((h) => `<th scope="col" class="py-2.5 px-4">${h}</th>`).join('')}
+                </tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${events.map((ev) => `
+                    <tr class="hover:bg-slate-50/90">
+                      <td class="py-2.5 px-4 font-mono-code font-bold text-slate-700 whitespace-nowrap">${esc(ev.id)}</td>
+                      <td class="py-2.5 px-4 font-mono-code font-bold text-emerald-800 whitespace-nowrap">${esc(ev.dealId)}</td>
+                      <td class="py-2.5 px-4 whitespace-nowrap"><span class="font-mono-code text-[11px] px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-semibold text-slate-800">${esc(ev.action)}</span></td>
+                      <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${esc(ev.actor)}</td>
+                      <td class="py-2.5 px-4 text-slate-600 min-w-[260px]">${esc(ev.summary)}</td>
+                      <td class="py-2.5 px-4 font-mono-code text-[11px] text-slate-400 whitespace-nowrap">${fmt(ev.ts, true)}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            ${table(`deals (${state.deals.length})`, 'Deal rules and status', ['id', 'item', 'amount', 'status'],
+              state.deals.map((d) => `<tr><td class="py-2 px-3 font-mono-code font-bold">${esc(d.id)}</td><td class="py-2 px-3 text-slate-700">${esc(d.item.slice(0, 28))}${d.item.length > 28 ? '…' : ''}</td><td class="py-2 px-3 font-semibold">${naira(d.amountNaira)}</td><td class="py-2 px-3 font-mono-code text-[11px] text-emerald-800">${esc(d.status)}</td></tr>`).join(''))}
+            ${table(`payments (${state.payments.length})`, 'Mirrors the partner. Not the source of truth.', ['deal', 'partner_ref', 'status', 'updated'],
+              state.payments.map((p) => `<tr><td class="py-2 px-3 font-mono-code font-bold">${esc(p.dealId)}</td><td class="py-2 px-3 font-mono-code text-[11px] text-slate-700">${esc(p.partnerRef)}</td><td class="py-2 px-3 font-mono-code text-[11px] font-bold uppercase text-emerald-800">${esc(p.status)}</td><td class="py-2 px-3 text-[11px] text-slate-400">${fmt(p.updatedAt)}</td></tr>`).join(''))}
+            ${table(`proofs (${state.proofs.length})`, 'Delivery evidence, one per deal', ['id', 'deal', 'note', 'uploaded'],
+              state.proofs.map((pr) => `<tr><td class="py-2 px-3 font-mono-code font-bold">${esc(pr.id)}</td><td class="py-2 px-3 font-mono-code font-bold text-emerald-800">${esc(pr.dealId)}</td><td class="py-2 px-3 text-slate-600">${esc(pr.note.slice(0, 38))}…</td><td class="py-2 px-3 text-[11px] text-slate-400">${fmt(pr.uploadedAt)}</td></tr>`).join(''))}
+            ${table(`disputes (${state.disputes.length})`, 'Claims, replies and rulings', ['id', 'deal', 'reason', 'decision'],
+              state.disputes.map((dp) => `<tr><td class="py-2 px-3 font-mono-code font-bold">${esc(dp.id)}</td><td class="py-2 px-3 font-mono-code font-bold text-rose-800">${esc(dp.dealId)}</td><td class="py-2 px-3 text-slate-700">${esc(dp.reason)}</td><td class="py-2 px-3 font-mono-code text-[11px] font-bold">${esc(dp.decision || 'OPEN')}</td></tr>`).join(''))}
+          </div>
+        </div>`;
+    }
+
+    // ---------- Main render ----------
+    function renderApp() {
+      updateHeaderNav();
+      const main = document.getElementById('appMain');
+      if (!main) return;
+      const views = { seller: renderSellerView, buyer: renderBuyerView, admin: renderAdminView, audit: renderAuditView };
+      main.innerHTML = (views[state.currentRole] || renderSellerView)();
+      if (state.currentRole === 'seller') updateFeePreview();
+      saveState();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (processAutoReleases()) { /* seeded or stored deals whose window ended while the page was closed */ }
+      renderApp();
+    });
+  </script>
+</body>
+</html>
